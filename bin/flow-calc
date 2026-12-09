@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""flow-calc: the pack's relations from a shell, SI unless a name says otherwise.
+
+    flow-calc choked GAMMA RS T0 D_MM P0_PA [CD]   choked mass flow through a round throat, kg/s
+    flow-calc mach AREA_RATIO GAMMA [sub]          Mach number at A/A* (supersonic root unless "sub")
+    flow-calc paschen PD_TORR_CM A B GAMMA         Townsend breakdown voltage, V
+    flow-calc colebrook RE EPS D                   Darcy friction factor (eps, d in one unit)
+"""
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "python"))
+from flow_pack import isentropic, lines, paschen  # noqa: E402
+
+
+def main(argv):
+    if not argv or argv[0] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0
+    cmd, a = argv[0], argv[1:]
+    try:
+        if cmd == "choked":
+            g, rs, t0, d, p0 = (float(x) for x in a[:5])
+            cd = float(a[5]) if len(a) > 5 else 1.0
+            print("%.6g" % (cd * isentropic.area(d * 1e-3) * p0 * isentropic.choked_k(g, rs, t0)))
+        elif cmd == "mach":
+            print("%.6g" % isentropic.mach_from_area_ratio(float(a[0]), float(a[1]),
+                                                          supersonic=not (len(a) > 2 and a[2] == "sub")))
+        elif cmd == "paschen":
+            print("%.6g" % paschen.townsend(*(float(x) for x in a[:4])))
+        elif cmd == "colebrook":
+            print("%.6g" % lines.colebrook(*(float(x) for x in a[:3])))
+        else:
+            print("flow-calc: unknown command %r" % cmd, file=sys.stderr)
+            return 2
+    except (ValueError, IndexError):
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
